@@ -180,6 +180,40 @@ All 21 unit and integration tests will execute and verify authentication, trip a
    - Activities must have dates between the trip's start date and end date.
    - Modifying a trip's dates is blocked if existing activities would fall outside the new date range.
 3. **Database Connection Refused**:
-   - Verify that your MySQL server (`service mariadb status` or `service mysql status`) is running on port 3306.
-# trip-planer
-2ca0f9ff17cbe9fae29ded05a1270450d28ad2ac
+   - Verify that your MySQL server is running or check your `DATABASE_URL` in `.env`.
+
+---
+
+## 9. Cloud Database & Live Render Deployment
+
+### Cloud Database (TiDB Cloud Serverless)
+Just like in RouteMind, the application is configured to connect to **TiDB Cloud Serverless** (fully MySQL 8.0-compatible cloud database with SSL):
+```ini
+DATABASE_URL=mysql+pymysql://<user>:<password>@<host>:4000/trip_planner?ssl_verify_cert=true
+```
+To initialize or re-seed the cloud database tables at any time:
+```bash
+python seed_cloud_db.py
+```
+
+### Deploying Live to Render
+1. Push changes to GitHub:
+   ```bash
+   git push origin main
+   ```
+2. In the [Render Dashboard](https://dashboard.render.com):
+   - Click **New** -> **Web Service**.
+   - Connect your GitHub repository `trip-planer`.
+   - Select **Python 3** environment.
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `gunicorn "app:app" --workers 2 --threads 4 --timeout 120`
+   - Under **Environment Variables**, add:
+     - `DATABASE_URL`: `mysql+pymysql://C6YQPjhyLDq73Uy.root:LqhHryoUkE725FTW@gateway01.ap-northeast-1.prod.aws.tidbcloud.com:4000/trip_planner?ssl_verify_cert=true`
+     - `FLASK_APP`: `app.py`
+     - `FLASK_ENV`: `production`
+     - `SECRET_KEY`: `<your-random-secret-key>`
+     - `PYTHON_VERSION`: `3.11.9`
+   - Health Check Path: `/health`
+3. Click **Deploy Web Service**.
+
+*Or use the included `render.yaml` with **New** -> **Blueprint** to deploy automatically in one click.*

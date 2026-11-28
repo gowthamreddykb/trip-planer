@@ -236,8 +236,8 @@ def my_trips():
                (SELECT pi.image_url FROM place_images pi
                 JOIN place_suggestions ps ON pi.place_id = ps.id
                 JOIN destinations d ON ps.destination_id = d.id
-                WHERE d.name LIKE CONCAT('%', t.destination, '%') 
-                   OR t.destination LIKE CONCAT('%', d.name, '%')
+                WHERE d.name LIKE CONCAT('%%', t.destination, '%%') 
+                   OR t.destination LIKE CONCAT('%%', d.name, '%%')
                 ORDER BY pi.is_primary DESC LIMIT 1) as cover_image
         FROM trips t
         LEFT JOIN activities a ON t.id = a.trip_id
@@ -385,7 +385,7 @@ def trip_detail(trip_id):
         SELECT pi.image_url FROM place_images pi
         JOIN place_suggestions ps ON pi.place_id = ps.id
         JOIN destinations d ON ps.destination_id = d.id
-        WHERE d.name LIKE CONCAT('%', %s, '%') OR %s LIKE CONCAT('%', d.name, '%')
+        WHERE d.name LIKE CONCAT('%%', %s, '%%') OR %s LIKE CONCAT('%%', d.name, '%%')
         ORDER BY pi.is_primary DESC LIMIT 1
         """,
         (trip['destination'], trip['destination']),
@@ -1043,7 +1043,29 @@ def reject_suggestion(place_id):
     return redirect(url_for('admin_suggestions', status=request.args.get('status', 'pending')))
 
 # ---------------------------------------------------------------------------
-# 10. ERROR HANDLERS
+# 10. HEALTH CHECK (FOR RENDER & MONITORING)
+# ---------------------------------------------------------------------------
+@app.route('/health')
+def health_check():
+    """Health check endpoint for Render deployment."""
+    try:
+        db.query_db("SELECT 1", one=True)
+        return jsonify({
+            "status": "healthy",
+            "database": "connected",
+            "host": Config.DB_HOST,
+            "database_name": Config.DB_NAME,
+            "timestamp": datetime.utcnow().isoformat()
+        }), 200
+    except Exception as e:
+        return jsonify({
+            "status": "unhealthy",
+            "database_error": str(e),
+            "timestamp": datetime.utcnow().isoformat()
+        }), 500
+
+# ---------------------------------------------------------------------------
+# 11. ERROR HANDLERS
 # ---------------------------------------------------------------------------
 @app.errorhandler(400)
 def bad_request_error(e):
@@ -1067,4 +1089,5 @@ if __name__ == '__main__':
         db.init_db()
     except Exception as e:
         print("DB init note:", e)
-    app.run(host='0.0.0.0', port=3000, debug=False)
+    port = int(os.environ.get('PORT', 3000))
+    app.run(host='0.0.0.0', port=port, debug=False)
